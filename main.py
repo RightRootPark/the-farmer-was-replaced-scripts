@@ -13,6 +13,33 @@ def ensure_soil():
         till()
 
 
+def move_to(tx, ty):
+    size = get_world_size()
+    dx = (tx - get_pos_x() + size) % size
+    if dx <= size // 2:
+        for i in range(dx):
+            move(East)
+    else:
+        for i in range(size - dx):
+            move(West)
+
+    dy = (ty - get_pos_y() + size) % size
+    if dy <= size // 2:
+        for i in range(dy):
+            move(North)
+    else:
+        for i in range(size - dy):
+            move(South)
+
+
+def count_active(values):
+    total = 0
+    for v in values:
+        if v > 0:
+            total = total + 1
+    return total
+
+
 def farm_grass_or_tree(x, y):
     if (x + y) % 2 == 0:
         if can_harvest():
@@ -35,7 +62,7 @@ def farm_carrot():
         if num_items(Items.Hay) > 0 and num_items(Items.Wood) > 0:
             plant(Entities.Carrot)
     if not can_harvest():
-        water_tile(0.5, 5)
+        water_tile(0.75, 5)
 
 
 def farm_pumpkin():
@@ -56,15 +83,53 @@ def plant_sunflower():
         plant(Entities.Sunflower)
 
 
+def farm_sunflower(x, y, sunflower_petals):
+    idx = (x - 1) * 6 + y
+    ensure_soil()
+    if get_entity_type() != Entities.Sunflower:
+        plant_sunflower()
+    if get_entity_type() == Entities.Sunflower:
+        petals = measure()
+        sunflower_petals[idx] = petals
+        if can_harvest() and count_active(sunflower_petals) >= 10 and petals >= max(sunflower_petals):
+            harvest()
+            plant_sunflower()
+            if get_entity_type() == Entities.Sunflower:
+                sunflower_petals[idx] = measure()
+            else:
+                sunflower_petals[idx] = 0
+        if not can_harvest():
+            water_tile(0.75, 3)
+    else:
+        sunflower_petals[idx] = 0
+
+
+def finish_pumpkins(pending_pumpkins):
+    if len(pending_pumpkins) <= 3:
+        rounds = 0
+        while len(pending_pumpkins) > 0 and rounds < 8:
+            next_pending = []
+            for pos in pending_pumpkins:
+                move_to(pos[0], pos[1])
+                if not farm_pumpkin():
+                    next_pending.append(pos)
+            pending_pumpkins = next_pending
+            rounds = rounds + 1
+
+        if len(pending_pumpkins) == 0:
+            harvest()
+            if num_items(Items.Carrot) > 0:
+                plant(Entities.Pumpkin)
+
+        move_to(5, 2)
+
+
 clear()
 size = get_world_size()
-target_petals = 15
-prev_sunflower_count = 0
+sunflower_petals = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 while True:
-    pumpkin_ready = True
-    sunflower_count = 0
-    next_max_petals = 0
+    pending_pumpkins = []
 
     for i in range(size):
         for j in range(size):
@@ -73,40 +138,13 @@ while True:
             if x == 0:
                 farm_grass_or_tree(x, y)
             elif x == 1 or x == 2:
-                ensure_soil()
-                if get_entity_type() != Entities.Sunflower:
-                    plant_sunflower()
-                if get_entity_type() == Entities.Sunflower:
-                    petals = measure()
-                    if can_harvest() and prev_sunflower_count >= 10 and petals >= target_petals:
-                        harvest()
-                        plant_sunflower()
-                        if get_entity_type() == Entities.Sunflower:
-                            petals = measure()
-                            if petals > target_petals:
-                                target_petals = petals
-                            sunflower_count = sunflower_count + 1
-                            if petals > next_max_petals:
-                                next_max_petals = petals
-                        else:
-                            prev_sunflower_count = prev_sunflower_count - 1
-                    else:
-                        sunflower_count = sunflower_count + 1
-                        if petals > next_max_petals:
-                            next_max_petals = petals
-                    if not can_harvest():
-                        water_tile(0.5, 3)
+                farm_sunflower(x, y, sunflower_petals)
             elif x >= 3 and x < 6 and y < 3:
                 if not farm_pumpkin():
-                    pumpkin_ready = False
-                if x == 5 and y == 2 and pumpkin_ready:
-                    harvest()
-                    if num_items(Items.Carrot) > 0:
-                        plant(Entities.Pumpkin)
+                    pending_pumpkins.append([x, y])
+                if x == 5 and y == 2:
+                    finish_pumpkins(pending_pumpkins)
             else:
                 farm_carrot()
             move(North)
         move(East)
-
-    target_petals = next_max_petals
-    prev_sunflower_count = sunflower_count
