@@ -1,6 +1,11 @@
-def water_tile(threshold):
-    if get_water() < threshold and num_items(Items.Water) > 0:
+def water_tile(threshold, min_reserve):
+    if get_water() < threshold and num_items(Items.Water) > min_reserve:
         use_item(Items.Water)
+
+
+def fertilize_tile():
+    if not can_harvest() and num_items(Items.Fertilizer) > 0:
+        use_item(Items.Fertilizer)
 
 
 def ensure_soil():
@@ -14,7 +19,9 @@ def farm_grass_or_tree(x, y):
             harvest()
         if get_entity_type() != Entities.Tree:
             plant(Entities.Tree)
-        water_tile(0.75)
+        if not can_harvest():
+            water_tile(0.75, 0)
+            fertilize_tile()
     else:
         if can_harvest():
             harvest()
@@ -27,7 +34,8 @@ def farm_carrot():
     if get_entity_type() != Entities.Carrot:
         if num_items(Items.Hay) > 0 and num_items(Items.Wood) > 0:
             plant(Entities.Carrot)
-    water_tile(0.5)
+    if not can_harvest():
+        water_tile(0.5, 5)
 
 
 def farm_pumpkin():
@@ -35,10 +43,10 @@ def farm_pumpkin():
     if get_entity_type() != Entities.Pumpkin:
         if num_items(Items.Carrot) > 0:
             plant(Entities.Pumpkin)
-        water_tile(0.75)
+        water_tile(0.75, 0)
         return False
     if not can_harvest():
-        water_tile(0.75)
+        water_tile(0.75, 0)
         return False
     return True
 
