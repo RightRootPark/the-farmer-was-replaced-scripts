@@ -40,8 +40,13 @@ def count_active(values):
     return total
 
 
+def farm_grass():
+    if can_harvest():
+        harvest()
+
+
 def farm_grass_or_tree(x, y):
-    if (x + y) % 2 == 0:
+    if x > 0 and (x + y) % 2 == 1:
         if can_harvest():
             harvest()
         if get_entity_type() != Entities.Tree:
@@ -50,8 +55,7 @@ def farm_grass_or_tree(x, y):
             water_tile(0.75, 0)
             fertilize_tile()
     else:
-        if can_harvest():
-            harvest()
+        farm_grass()
 
 
 def farm_carrot():
@@ -84,7 +88,7 @@ def plant_sunflower():
 
 
 def farm_sunflower(x, y, sunflower_petals):
-    idx = (x - 1) * 6 + y
+    idx = x * 4 + (y - 4)
     ensure_soil()
     if get_entity_type() != Entities.Sunflower:
         plant_sunflower()
@@ -99,15 +103,15 @@ def farm_sunflower(x, y, sunflower_petals):
             else:
                 sunflower_petals[idx] = 0
         if not can_harvest():
-            water_tile(0.75, 3)
+            water_tile(0.75, 5)
     else:
         sunflower_petals[idx] = 0
 
 
-def finish_pumpkins(pending_pumpkins):
-    if len(pending_pumpkins) <= 3:
+def finish_pumpkins(pending_pumpkins, return_x, return_y):
+    if len(pending_pumpkins) <= 6:
         rounds = 0
-        while len(pending_pumpkins) > 0 and rounds < 8:
+        while len(pending_pumpkins) > 0 and rounds < 10:
             next_pending = []
             for pos in pending_pumpkins:
                 move_to(pos[0], pos[1])
@@ -121,7 +125,7 @@ def finish_pumpkins(pending_pumpkins):
             if num_items(Items.Carrot) > 0:
                 plant(Entities.Pumpkin)
 
-        move_to(5, 2)
+        move_to(return_x, return_y)
 
 
 clear()
@@ -131,20 +135,27 @@ sunflower_petals = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 while True:
     pending_pumpkins = []
 
-    for i in range(size):
-        for j in range(size):
+    for col in range(size):
+        for step in range(size):
             x = get_pos_x()
             y = get_pos_y()
-            if x == 0:
+            if x < 3 and y < 4:
                 farm_grass_or_tree(x, y)
-            elif x == 1 or x == 2:
+            elif x < 3 and y >= 4:
                 farm_sunflower(x, y, sunflower_petals)
-            elif x >= 3 and x < 6 and y < 3:
+            elif x >= 3 and y < 5:
                 if not farm_pumpkin():
                     pending_pumpkins.append([x, y])
-                if x == 5 and y == 2:
-                    finish_pumpkins(pending_pumpkins)
-            else:
+                if x == 7 and y == 0:
+                    finish_pumpkins(pending_pumpkins, 7, 0)
+            elif x >= 3 and y < 7:
                 farm_carrot()
-            move(North)
+            else:
+                farm_grass()
+
+            if step < size - 1:
+                if col % 2 == 0:
+                    move(North)
+                else:
+                    move(South)
         move(East)
