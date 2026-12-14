@@ -1,76 +1,67 @@
-clear()
+def water_tile(threshold):
+    if get_water() < threshold and num_items(Items.Water) > 0:
+        use_item(Items.Water)
 
-# 초기 세팅 (6x6)
-# 0~2열: 나무(Tree) + 풀(Grass) 체커보드 (나무끼리 상하좌우 인접 방지)
-# 0열: 나무, 풀 반복
-for i in range(3):
-    plant(Entities.Tree)
-    move(North)
-    move(North)
-move(East)
 
-# 1열: 풀, 나무 반복
-for i in range(3):
-    move(North)
-    plant(Entities.Tree)
-    move(North)
-move(East)
-
-# 2열: 나무, 풀 반복
-for i in range(3):
-    plant(Entities.Tree)
-    move(North)
-    move(North)
-move(East)
-
-# 3~5열: 경작 후 당근 심기
-for x in range(3):
-    for y in range(get_world_size()):
+def ensure_soil():
+    if get_ground_type() != Grounds.Soil:
         till()
-        plant(Entities.Carrot)
-        move(North)
-    move(East)
 
-# 메인 루프
+
+def farm_grass_or_tree(x, y):
+    if (x + y) % 2 == 0:
+        if can_harvest():
+            harvest()
+        if get_entity_type() != Entities.Tree:
+            plant(Entities.Tree)
+        water_tile(0.75)
+    else:
+        if can_harvest():
+            harvest()
+
+
+def farm_carrot():
+    ensure_soil()
+    if can_harvest():
+        harvest()
+    if get_entity_type() != Entities.Carrot:
+        if num_items(Items.Hay) > 0 and num_items(Items.Wood) > 0:
+            plant(Entities.Carrot)
+    water_tile(0.5)
+
+
+def farm_pumpkin():
+    ensure_soil()
+    if get_entity_type() != Entities.Pumpkin:
+        if num_items(Items.Carrot) > 0:
+            plant(Entities.Pumpkin)
+        water_tile(0.75)
+        return False
+    if not can_harvest():
+        water_tile(0.75)
+        return False
+    return True
+
+
+clear()
+size = get_world_size()
+
 while True:
-    # 0열: 나무, 풀
-    for i in range(3):
-        if can_harvest():
-            harvest()
-            plant(Entities.Tree)
-        move(North)
-        if can_harvest():
-            harvest()
-        move(North)
-    move(East)
-
-    # 1열: 풀, 나무
-    for i in range(3):
-        if can_harvest():
-            harvest()
-        move(North)
-        if can_harvest():
-            harvest()
-            plant(Entities.Tree)
-        move(North)
-    move(East)
-
-    # 2열: 나무, 풀
-    for i in range(3):
-        if can_harvest():
-            harvest()
-            plant(Entities.Tree)
-        move(North)
-        if can_harvest():
-            harvest()
-        move(North)
-    move(East)
-
-    # 3~5열: 당근 (이미 경작된 상태 유지)
-    for x in range(3):
-        for y in range(get_world_size()):
-            if can_harvest():
-                harvest()
-                plant(Entities.Carrot)
+    pumpkin_ready = True
+    for i in range(size):
+        for j in range(size):
+            x = get_pos_x()
+            y = get_pos_y()
+            if x < 2:
+                farm_grass_or_tree(x, y)
+            elif x >= 3 and x < 6 and y < 3:
+                if not farm_pumpkin():
+                    pumpkin_ready = False
+                if x == 5 and y == 2 and pumpkin_ready:
+                    harvest()
+                    if num_items(Items.Carrot) > 0:
+                        plant(Entities.Pumpkin)
+            else:
+                farm_carrot()
             move(North)
         move(East)
